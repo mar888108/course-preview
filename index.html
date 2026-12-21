@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Закрытая страница</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#081735;color:#f1f8fa;font:18px/1.5 system-ui,sans-serif;text-align:center}p{max-width:26em;padding:24px}</style></head>
+<body><p id="m">Загрузка…</p><script>
+(async () => {
+  const say = t => { document.getElementById("m").textContent = t; };
+  const h = location.hash.slice(1), isKey = /^[\w-]{22}$/.test(h);
+  let k = isKey ? h : null;
+  try { k ? localStorage.setItem("k", k) : k = localStorage.getItem("k"); } catch (e) {}
+  if (!k) return say("Страница закрыта. Откройте её по полной ссылке, которую вам прислали.");
+  try {
+    const raw = Uint8Array.from(atob(k.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+    const get = async f => {
+      const r = await fetch(f); if (!r.ok) throw Error("net");
+      const b = await r.arrayBuffer();
+      return crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, key, b.slice(12));
+    };
+    const imgs = [["hall2.jpg","a.bin","image/jpeg"],["hero.jpg","b.bin","image/jpeg"],["mic.png","c.bin","image/png"]];
+    const [page, ...pics] = await Promise.all([get("index.bin"), ...imgs.map(i => get(i[1]))]);
+    let html = new TextDecoder().decode(page);
+    imgs.forEach((i, n) => { html = html.split("assets/" + i[0]).join(URL.createObjectURL(new Blob([pics[n]], { type: i[2] }))); });
+    if (isKey) history.replaceState(null, "", location.pathname + location.search);
+    document.open(); document.write(html); document.close();
+  } catch (e) {
+    if (e.name === "OperationError" || e.name === "InvalidCharacterError" || e.name === "DataError") {
+      try { localStorage.removeItem("k"); } catch (_) {}
+      say("Ссылка неполная или устарела. Попросите прислать её ещё раз.");
+    } else say("Не удалось загрузить страницу. Проверьте интернет и обновите её.");
+  }
+})();
+</script></body></html>
